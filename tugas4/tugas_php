@@ -1,0 +1,534 @@
+<?php
+$username   = '';
+$matkul     = 'DM';
+$nilaiRaw   = '';
+$nilai      = null;
+$status     = '';
+$predikat   = '';
+$errors     = [];
+$terproses  = false;
+
+$daftarMatkul = [
+    'DM'  => 'DM (Manajemen Data / Database)',
+    'PPL' => 'PPL (Pengembangan Perangkat Lunak)',
+];
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $terproses = true;
+    $username  = trim($_POST['username'] ?? '');
+    $password  = $_POST['password'] ?? '';
+    $matkul    = strtoupper(trim($_POST['matkul'] ?? 'DM'));
+    $nilaiRaw  = trim($_POST['nilai'] ?? '');
+
+    if ($username === '') {
+        $errors[] = 'Username wajib diisi.';
+    }
+
+    if ($password === '') {
+        $errors[] = 'Password wajib diisi.';
+    } elseif (strlen($password) < 4) {
+        $errors[] = 'Password minimal 4 karakter.';
+    }
+
+    if (!array_key_exists($matkul, $daftarMatkul)) {
+        $errors[] = 'Mata kuliah harus dipilih antara DM atau PPL.';
+    }
+
+    if ($nilaiRaw === '' || !is_numeric($nilaiRaw)) {
+        $errors[] = 'Nilai harus berupa angka.';
+    } else {
+        $nilai = (float) $nilaiRaw;
+        if ($nilai < 0 || $nilai > 100) {
+            $errors[] = 'Nilai harus berada di rentang 0 sampai 100.';
+        }
+    }
+
+    if (empty($errors) && $nilai !== null) {
+        if ($nilai >= 75) {
+            $status   = 'Lulus';
+            $predikat = 'Memenuhi standar kelulusan';
+        } elseif ($nilai >= 60) {
+            $status   = 'Remedial';
+            $predikat = 'Perlu perbaikan nilai';
+        } else {
+            $status   = 'Tidak Lulus';
+            $predikat = 'Belum memenuhi standar';
+        }
+    }
+}
+
+$tampilHasil = ($terproses && empty($errors) && $nilai !== null);
+$resetUrl    = htmlspecialchars(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '', ENT_QUOTES, 'UTF-8');
+
+function e(string $value): string
+{
+    return htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
+}
+?>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Form Penilaian Mahasantri — by. daus</title>
+    <style>
+        :root {
+            --bg-dark: #070b14;
+            --bg-mid: #0f172a;
+            --panel: rgba(15, 23, 42, 0.76);
+            --panel-soft: rgba(2, 6, 23, 0.64);
+            --border: rgba(148, 163, 184, 0.2);
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --accent: #38bdf8;
+            --accent-2: #818cf8;
+            --ok: #34d399;
+            --warn: #fbbf24;
+            --bad: #fb7185;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            min-height: 100vh;
+            font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+            color: var(--text);
+            background:
+                radial-gradient(circle at 12% 18%, rgba(56, 189, 248, 0.18), transparent 42%),
+                radial-gradient(circle at 88% 82%, rgba(129, 140, 248, 0.2), transparent 45%),
+                linear-gradient(145deg, var(--bg-dark), var(--bg-mid));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 28px 18px;
+        }
+
+        .wrapper {
+            width: 100%;
+            max-width: 540px;
+        }
+
+        .topbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--accent);
+            background: rgba(56, 189, 248, 0.12);
+            border: 1px solid rgba(56, 189, 248, 0.28);
+            padding: 6px 12px;
+            border-radius: 999px;
+        }
+
+        .credit {
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        .card {
+            background: var(--panel);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid var(--border);
+            border-radius: 22px;
+            padding: 28px;
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+            animation: fadeIn 0.25s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h1, h2 {
+            font-size: 23px;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            margin-bottom: 6px;
+        }
+
+        .subtitle {
+            font-size: 14px;
+            color: var(--muted);
+            margin-bottom: 22px;
+        }
+
+        .field {
+            margin-bottom: 16px;
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #cbd5e1;
+            margin-bottom: 7px;
+        }
+
+        .input-wrap {
+            position: relative;
+        }
+
+        input[type="text"],
+        input[type="password"],
+        input[type="number"],
+        select {
+            width: 100%;
+            padding: 12px 14px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background: var(--panel-soft);
+            color: var(--text);
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        input[type="password"] {
+            padding-right: 76px;
+        }
+
+        input:focus,
+        select:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
+        }
+
+        .toggle-pass {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            border: 1px solid var(--border);
+            background: rgba(148, 163, 184, 0.14);
+            color: #e2e8f0;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 5px 10px;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        .row-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+        }
+
+        @media (max-width: 520px) {
+            .row-2 {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .btn-submit {
+            flex: 1;
+            border: none;
+            border-radius: 12px;
+            padding: 13px 18px;
+            font-size: 14px;
+            font-weight: 700;
+            color: #04101d;
+            background: linear-gradient(135deg, var(--accent), var(--accent-2));
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.15s, filter 0.2s;
+        }
+
+        .btn-submit:hover {
+            filter: brightness(1.08);
+        }
+
+        .btn-submit:active {
+            transform: scale(0.98);
+        }
+
+        .btn-reset {
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 13px 16px;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--muted);
+            background: rgba(148, 163, 184, 0.12);
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .btn-reset:hover {
+            color: var(--text);
+        }
+
+        .alert {
+            background: rgba(251, 113, 133, 0.14);
+            border: 1px solid rgba(251, 113, 133, 0.4);
+            color: #fecdd3;
+            border-radius: 14px;
+            padding: 14px 16px;
+            margin-bottom: 18px;
+            font-size: 13px;
+        }
+
+        .alert ul {
+            margin-left: 18px;
+        }
+
+        .result-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .pill {
+            font-size: 12px;
+            font-weight: 700;
+            padding: 5px 12px;
+            border-radius: 999px;
+            border: 1px solid transparent;
+        }
+
+        .pill-ok {
+            color: var(--ok);
+            background: rgba(52, 211, 153, 0.14);
+            border-color: rgba(52, 211, 153, 0.38);
+        }
+
+        .pill-warn {
+            color: var(--warn);
+            background: rgba(251, 191, 36, 0.14);
+            border-color: rgba(251, 191, 36, 0.38);
+        }
+
+        .pill-bad {
+            color: var(--bad);
+            background: rgba(251, 113, 133, 0.14);
+            border-color: rgba(251, 113, 133, 0.38);
+        }
+
+        .result-box {
+            background: var(--panel-soft);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 18px;
+        }
+
+        .meta-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            padding: 11px 0;
+            border-bottom: 1px dashed rgba(148, 163, 184, 0.18);
+            font-size: 14px;
+        }
+
+        .meta-row:last-child {
+            border-bottom: none;
+        }
+
+        .meta-label {
+            color: var(--muted);
+        }
+
+        .meta-val {
+            font-weight: 600;
+            text-align: right;
+            word-break: break-word;
+        }
+
+        .score-highlight {
+            margin-top: 16px;
+            padding: 16px;
+            border-radius: 14px;
+            background: rgba(56, 189, 248, 0.08);
+            border: 1px solid rgba(56, 189, 248, 0.22);
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+        }
+
+        .score-number {
+            font-size: 32px;
+            font-weight: 800;
+            letter-spacing: -0.03em;
+        }
+
+        .score-note {
+            font-size: 12px;
+            color: var(--muted);
+        }
+    </style>
+</head>
+<body>
+    <div class="wrapper">
+        <div class="topbar">
+            <span class="badge">Sistem Akademik • Penilaian Mahasantri</span>
+            <span class="credit">by. daus</span>
+        </div>
+
+        <?php if (!$tampilHasil): ?>
+            <section class="card">
+                <h1>Form Penilaian Mahasantri</h1>
+                
+                <?php if (!empty($errors)): ?>
+                    <div class="alert">
+                        <ul>
+                            <?php foreach ($errors as $err): ?>
+                                <li><?= e($err) ?></li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
+                <?php endif; ?>
+
+                <form method="post" autocomplete="off">
+                    <div class="field">
+                        <label for="username">Username</label>
+                        <input
+                            type="text"
+                            id="username"
+                            name="username"
+                            placeholder="Contoh: mahasantri_01"
+                            value="<?= e($username) ?>"
+                            required
+                        >
+                    </div>
+
+                    <div class="field">
+                        <label for="password">Password</label>
+                        <div class="input-wrap">
+                            <input
+                                type="password"
+                                id="password"
+                                name="password"
+                                placeholder="Minimal 4 karakter"
+                                required
+                            >
+                            <button type="button" class="toggle-pass" id="togglePass">Lihat</button>
+                        </div>
+                    </div>
+
+                    <div class="row-2">
+                        <div class="field">
+                            <label for="matkul">Mata Kuliah</label>
+                            <select id="matkul" name="matkul" required>
+                                <?php foreach ($daftarMatkul as $kode => $label): ?>
+                                    <option value="<?= e($kode) ?>" <?= $matkul === $kode ? 'selected' : '' ?>>
+                                        <?= e($label) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+
+                        <div class="field">
+                            <label for="nilai">Nilai (0 - 100)</label>
+                            <input
+                                type="number"
+                                id="nilai"
+                                name="nilai"
+                                min="0"
+                                max="100"
+                                step="0.01"
+                                placeholder="Contoh: 85"
+                                value="<?= e($nilaiRaw) ?>"
+                                required
+                            >
+                        </div>
+                    </div>
+
+                    <div class="actions">
+                        <button type="submit" class="btn-submit">Proses Penilaian</button>
+                        <a href="<?= $resetUrl ?>" class="btn-reset">Reset</a>
+                    </div>
+                </form>
+            </section>
+        <?php else: ?>
+            <?php
+            $pillClass = match ($status) {
+                'Lulus'    => 'pill-ok',
+                'Remedial' => 'pill-warn',
+                default    => 'pill-bad',
+            };
+            $nilaiFormatted = e(rtrim(rtrim(number_format($nilai, 2, '.', ''), '0'), '.'));
+            ?>
+            <section class="card">
+                <div class="result-head">
+                    <h2>Hasil Penilaian</h2>
+                    <span class="pill <?= $pillClass ?>"><?= e($status) ?></span>
+                </div>
+                
+                <div class="result-box">
+                    <div class="meta-row">
+                        <span class="meta-label">Username</span>
+                        <span class="meta-val"><?= e($username) ?></span>
+                    </div>
+                    <div class="meta-row">
+                        <span class="meta-label">Mata Kuliah</span>
+                        <span class="meta-val"><?= e($matkul) ?></span>
+                    </div>
+                    <div class="meta-row">
+                        <span class="meta-label">Nilai</span>
+                        <span class="meta-val"><?= $nilaiFormatted ?></span>
+                    </div>
+                    <div class="meta-row">
+                        <span class="meta-label">Status</span>
+                        <span class="meta-val"><?= e($status) ?></span>
+                    </div>
+
+                    <div class="score-highlight">
+                        <div>
+                            <div class="score-note">Skor Akhir</div>
+                            <div class="score-number"><?= $nilaiFormatted ?></div>
+                        </div>
+                        <div class="score-note"><?= e($predikat) ?></div>
+                    </div>
+                </div>
+
+                <div class="actions" style="margin-top: 20px;">
+                    <a href="<?= $resetUrl ?>" class="btn-submit">Input Penilaian Baru</a>
+                </div>
+            </section>
+        <?php endif; ?>
+    </div>
+
+    <script>
+        const toggleBtn = document.getElementById('togglePass');
+        const passInput = document.getElementById('password');
+
+        if (toggleBtn && passInput) {
+            toggleBtn.addEventListener('click', () => {
+                const isHidden = passInput.type === 'password';
+                passInput.type = isHidden ? 'text' : 'password';
+                toggleBtn.textContent = isHidden ? 'Sembunyi' : 'Lihat';
+            });
+        }
+    </script>
+</body>
+</html>
